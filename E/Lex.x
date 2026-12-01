@@ -28,7 +28,7 @@ $u = [. \n]          -- universal: any character
 
 -- Symbols and non-identifier-like reserved words
 
-@rsyms = \; | \= | \: \= | \: | \. | \{ | \} | \, | \( | \) | \= \> | \_ | \+ \+ | \- \- | \[ | \] | \! | \- \> | \- | \~ | \* | \& | \/ | \% | \+ | \< \< | \> \> | \< | \< \= | \> | \> \= | \= \= | \! \= | \^ | \| | \& \& | \| \| | \: \: | \+ \= | \- \= | \* \= | \/ \= | \% \= | \< \< \= | \> \> \= | \& \= | \^ \= | \| \=
+@rsyms = \; | \: | \= | \: \= | \. | \{ | \} | \, | \( | \) | \= \> | \_ | \+ \+ | \- \- | \[ | \] | \! | \- \> | \- | \~ | \* | \& | \/ | \% | \+ | \< \< | \> \> | \< | \< \= | \> | \> \= | \= \= | \! \= | \^ | \| | \& \& | \| \| | \: \: | \+ \= | \- \= | \* \= | \/ \= | \% \= | \< \< \= | \> \> \= | \& \= | \^ \= | \| \=
 
 :-
 
@@ -176,7 +176,7 @@ eitherResIdent tv s = treeFind resWords
 -- | The keywords and symbols of the language organized as binary search tree.
 resWords :: BTree
 resWords =
-  b ">>=" 37
+  b "[" 38
     (b "->" 19
        (b "*" 10
           (b "&" 5
@@ -185,30 +185,30 @@ resWords =
           (b "," 15
              (b "++" 13 (b "+" 12 (b "*=" 11 N N) N) (b "+=" 14 N N))
              (b "--" 17 (b "-" 16 N N) (b "-=" 18 N N))))
-       (b "<<" 28
+       (b "<<=" 29
           (b "::" 24
              (b "/=" 22 (b "/" 21 (b "." 20 N N) N) (b ":" 23 N N))
-             (b ";" 26 (b ":=" 25 N N) (b "<" 27 N N)))
-          (b "=>" 33
-             (b "=" 31 (b "<=" 30 (b "<<=" 29 N N) N) (b "==" 32 N N))
-             (b ">=" 35 (b ">" 34 N N) (b ">>" 36 N N)))))
-    (b "memory" 56
-       (b "contract" 47
-          (b "_" 42
-             (b "^" 40 (b "]" 39 (b "[" 38 N N) N) (b "^=" 41 N N))
-             (b "code" 45
-                (b "case" 44 (b "break" 43 N N) N) (b "continue" 46 N N)))
-          (b "for" 52
-             (b "else" 50 (b "default" 49 (b "data" 48 N N) N) (b "end" 51 N N))
-             (b "import" 54 (b "if" 53 N N) (b "instance" 55 N N))))
-       (b "var" 65
-          (b "tag" 61
-             (b "return" 59
-                (b "region" 58 (b "of" 57 N N) N) (b "storage" 60 N N))
-             (b "tstorage" 63 (b "then" 62 N N) (b "type" 64 N N)))
-          (b "|=" 70
-             (b "{" 68 (b "while" 67 (b "where" 66 N N) N) (b "|" 69 N N))
-             (b "}" 72 (b "||" 71 N N) (b "~" 73 N N)))))
+             (b "<" 27 (b ";" 26 (b ":=" 25 N N) N) (b "<<" 28 N N)))
+          (b ">" 34
+             (b "==" 32 (b "=" 31 (b "<=" 30 N N) N) (b "=>" 33 N N))
+             (b ">>" 36 (b ">=" 35 N N) (b ">>=" 37 N N)))))
+    (b "memory" 57
+       (b "contract" 48
+          (b "break" 43
+             (b "^=" 41 (b "^" 40 (b "]" 39 N N) N) (b "_" 42 N N))
+             (b "code" 46
+                (b "case" 45 (b "callable" 44 N N) N) (b "continue" 47 N N)))
+          (b "for" 53
+             (b "else" 51 (b "default" 50 (b "data" 49 N N) N) (b "end" 52 N N))
+             (b "import" 55 (b "if" 54 N N) (b "instance" 56 N N))))
+       (b "var" 66
+          (b "tag" 62
+             (b "return" 60
+                (b "region" 59 (b "of" 58 N N) N) (b "storage" 61 N N))
+             (b "tstorage" 64 (b "then" 63 N N) (b "type" 65 N N)))
+          (b "|=" 71
+             (b "{" 69 (b "while" 68 (b "where" 67 N N) N) (b "|" 70 N N))
+             (b "}" 73 (b "||" 72 N N) (b "~" 74 N N)))))
   where
   b s n = B bs (TS bs n)
     where

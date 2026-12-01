@@ -24,7 +24,8 @@ data M' a = Module a [D' a]
 
 type D = D' BNFC'Position
 data D' a
-    = Default a UIdent (T' a)
+    = DCallable a Ident (T' a)
+    | Default a UIdent (T' a)
     | Defun a Ident (E' a) (S' a)
     | Instance a Ident (T' a) (E' a) (S' a)
     | TySig a Ident (T' a)
@@ -78,7 +79,8 @@ data ConTag' a = ConTag a UIdent (E' a)
 
 type S = S' BNFC'Position
 data S' a
-    = SE a (E' a)
+    = SCallable a Ident (T' a)
+    | SE a (E' a)
     | If a (E' a) (S' a) (S' a)
     | While a (E' a) (S' a)
     | Return a (E' a)
@@ -209,6 +211,7 @@ instance HasPosition M where
 
 instance HasPosition D where
   hasPosition = \case
+    DCallable p _ _ -> p
     Default p _ _ -> p
     Defun p _ _ _ -> p
     Instance p _ _ _ _ -> p
@@ -268,6 +271,7 @@ instance HasPosition ConTag where
 
 instance HasPosition S where
   hasPosition = \case
+    SCallable p _ _ -> p
     SE p _ -> p
     If p _ _ _ -> p
     While p _ _ -> p

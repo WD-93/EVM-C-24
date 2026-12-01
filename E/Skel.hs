@@ -37,6 +37,7 @@ transM x = case x of
 
 transD :: Show a => E.Abs.D' a -> Result
 transD x = case x of
+  E.Abs.DCallable _ ident t -> failure x
   E.Abs.Default _ uident t -> failure x
   E.Abs.Defun _ ident e s -> failure x
   E.Abs.Instance _ ident t e s -> failure x
@@ -96,6 +97,7 @@ transConTag x = case x of
 
 transS :: Show a => E.Abs.S' a -> Result
 transS x = case x of
+  E.Abs.SCallable _ ident t -> failure x
   E.Abs.SE _ e -> failure x
   E.Abs.If _ e s1 s2 -> failure x
   E.Abs.While _ e s -> failure x

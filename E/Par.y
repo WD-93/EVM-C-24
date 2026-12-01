@@ -150,36 +150,37 @@ import E.Lex
   '^='         { PT _ (TS _ 41)        }
   '_'          { PT _ (TS _ 42)        }
   'break'      { PT _ (TS _ 43)        }
-  'case'       { PT _ (TS _ 44)        }
-  'code'       { PT _ (TS _ 45)        }
-  'continue'   { PT _ (TS _ 46)        }
-  'contract'   { PT _ (TS _ 47)        }
-  'data'       { PT _ (TS _ 48)        }
-  'default'    { PT _ (TS _ 49)        }
-  'else'       { PT _ (TS _ 50)        }
-  'end'        { PT _ (TS _ 51)        }
-  'for'        { PT _ (TS _ 52)        }
-  'if'         { PT _ (TS _ 53)        }
-  'import'     { PT _ (TS _ 54)        }
-  'instance'   { PT _ (TS _ 55)        }
-  'memory'     { PT _ (TS _ 56)        }
-  'of'         { PT _ (TS _ 57)        }
-  'region'     { PT _ (TS _ 58)        }
-  'return'     { PT _ (TS _ 59)        }
-  'storage'    { PT _ (TS _ 60)        }
-  'tag'        { PT _ (TS _ 61)        }
-  'then'       { PT _ (TS _ 62)        }
-  'tstorage'   { PT _ (TS _ 63)        }
-  'type'       { PT _ (TS _ 64)        }
-  'var'        { PT _ (TS _ 65)        }
-  'where'      { PT _ (TS _ 66)        }
-  'while'      { PT _ (TS _ 67)        }
-  '{'          { PT _ (TS _ 68)        }
-  '|'          { PT _ (TS _ 69)        }
-  '|='         { PT _ (TS _ 70)        }
-  '||'         { PT _ (TS _ 71)        }
-  '}'          { PT _ (TS _ 72)        }
-  '~'          { PT _ (TS _ 73)        }
+  'callable'   { PT _ (TS _ 44)        }
+  'case'       { PT _ (TS _ 45)        }
+  'code'       { PT _ (TS _ 46)        }
+  'continue'   { PT _ (TS _ 47)        }
+  'contract'   { PT _ (TS _ 48)        }
+  'data'       { PT _ (TS _ 49)        }
+  'default'    { PT _ (TS _ 50)        }
+  'else'       { PT _ (TS _ 51)        }
+  'end'        { PT _ (TS _ 52)        }
+  'for'        { PT _ (TS _ 53)        }
+  'if'         { PT _ (TS _ 54)        }
+  'import'     { PT _ (TS _ 55)        }
+  'instance'   { PT _ (TS _ 56)        }
+  'memory'     { PT _ (TS _ 57)        }
+  'of'         { PT _ (TS _ 58)        }
+  'region'     { PT _ (TS _ 59)        }
+  'return'     { PT _ (TS _ 60)        }
+  'storage'    { PT _ (TS _ 61)        }
+  'tag'        { PT _ (TS _ 62)        }
+  'then'       { PT _ (TS _ 63)        }
+  'tstorage'   { PT _ (TS _ 64)        }
+  'type'       { PT _ (TS _ 65)        }
+  'var'        { PT _ (TS _ 66)        }
+  'where'      { PT _ (TS _ 67)        }
+  'while'      { PT _ (TS _ 68)        }
+  '{'          { PT _ (TS _ 69)        }
+  '|'          { PT _ (TS _ 70)        }
+  '|='         { PT _ (TS _ 71)        }
+  '||'         { PT _ (TS _ 72)        }
+  '}'          { PT _ (TS _ 73)        }
+  '~'          { PT _ (TS _ 74)        }
   L_Ident      { PT _ (TV _)           }
   L_integ      { PT _ (TI _)           }
   L_quoted     { PT _ (TL _)           }
@@ -217,7 +218,8 @@ ListD
   | D ';' ListD { (fst $1, (:) (snd $1) (snd $3)) }
 
 D :: { (E.Abs.BNFC'Position, E.Abs.D) }
-D : 'default' UIdent '=' T { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.Default (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $2) (snd $4)) }
+D : 'callable' Ident ':' T { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.DCallable (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $2) (snd $4)) }
+  | 'default' UIdent '=' T { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.Default (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $2) (snd $4)) }
   | Ident E13 ':=' S { (fst $1, E.Abs.Defun (fst $1) (snd $1) (snd $2) (snd $4)) }
   | 'instance' Ident ':' T 'where' E13 ':=' S { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.Instance (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $2) (snd $4) (snd $6) (snd $8)) }
   | Ident ':' T { (fst $1, E.Abs.TySig (fst $1) (snd $1) (snd $3)) }
@@ -293,7 +295,8 @@ ConTag
   : UIdent ':' E { (fst $1, E.Abs.ConTag (fst $1) (snd $1) (snd $3)) }
 
 S :: { (E.Abs.BNFC'Position, E.Abs.S) }
-S : E { (fst $1, E.Abs.SE (fst $1) (snd $1)) }
+S : 'callable' Ident ':' T { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.SCallable (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $2) (snd $4)) }
+  | E { (fst $1, E.Abs.SE (fst $1) (snd $1)) }
   | 'if' E 'then' S 'else' S 'end' { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.If (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $2) (snd $4) (snd $6)) }
   | 'while' '(' E ')' S { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.While (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $3) (snd $5)) }
   | 'return' E { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.Return (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $2)) }

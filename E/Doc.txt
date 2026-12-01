@@ -42,16 +42,16 @@ HexInteger literals are recognized by the regular expression
 The set of reserved words is the set of terminals appearing in the grammar. Those reserved words that consist of non-letter characters are called symbols, and they are treated in a different way from those that are similar to identifiers. The lexer follows rules familiar from languages like Haskell, C, and Java, including longest match and spacing conventions.
 
 The reserved words used in E are the following:
-  | ``break`` | ``case`` | ``code`` | ``continue``
-  | ``contract`` | ``data`` | ``default`` | ``else``
-  | ``end`` | ``for`` | ``if`` | ``import``
-  | ``instance`` | ``memory`` | ``of`` | ``region``
-  | ``return`` | ``storage`` | ``tag`` | ``then``
-  | ``tstorage`` | ``type`` | ``var`` | ``where``
-  | ``while`` |  |  |
+  | ``break`` | ``callable`` | ``case`` | ``code``
+  | ``continue`` | ``contract`` | ``data`` | ``default``
+  | ``else`` | ``end`` | ``for`` | ``if``
+  | ``import`` | ``instance`` | ``memory`` | ``of``
+  | ``region`` | ``return`` | ``storage`` | ``tag``
+  | ``then`` | ``tstorage`` | ``type`` | ``var``
+  | ``where`` | ``while`` |  |
 
 The symbols used in E are the following:
-  | ; | = | := | :
+  | ; | : | = | :=
   | . | { | } | ,
   | ( | ) | => | _
   | ++ | -- | [ | ]
@@ -77,7 +77,8 @@ All other symbols are terminals.
   | //[D]// | -> | **eps**
   |  |  **|**  | //D//
   |  |  **|**  | //D// ``;`` //[D]//
-  | //D// | -> | ``default`` //UIdent// ``=`` //T//
+  | //D// | -> | ``callable`` //Ident// ``:`` //T//
+  |  |  **|**  | ``default`` //UIdent// ``=`` //T//
   |  |  **|**  | //Ident// //E13// ``:=`` //S//
   |  |  **|**  | ``instance`` //Ident// ``:`` //T// ``where`` //E13// ``:=`` //S//
   |  |  **|**  | //Ident// ``:`` //T//
@@ -115,7 +116,8 @@ All other symbols are terminals.
   |  |  **|**  | //ConTag//
   |  |  **|**  | //ConTag// ``,`` //[ConTag]//
   | //ConTag// | -> | //UIdent// ``:`` //E//
-  | //S// | -> | //E//
+  | //S// | -> | ``callable`` //Ident// ``:`` //T//
+  |  |  **|**  | //E//
   |  |  **|**  | ``if`` //E// ``then`` //S// ``else`` //S// ``end``
   |  |  **|**  | ``while`` ``(`` //E// ``)`` //S//
   |  |  **|**  | ``return`` //E//

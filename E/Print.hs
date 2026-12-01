@@ -153,6 +153,7 @@ instance Print [E.Abs.D' a] where
 
 instance Print (E.Abs.D' a) where
   prt i = \case
+    E.Abs.DCallable _ id_ t -> prPrec i 0 (concatD [doc (showString "callable"), prt 0 id_, doc (showString ":"), prt 0 t])
     E.Abs.Default _ uident t -> prPrec i 0 (concatD [doc (showString "default"), prt 0 uident, doc (showString "="), prt 0 t])
     E.Abs.Defun _ id_ e_ s -> prPrec i 0 (concatD [prt 0 id_, prt 13 e_, doc (showString ":="), prt 0 s])
     E.Abs.Instance _ id_ t e_ s -> prPrec i 0 (concatD [doc (showString "instance"), prt 0 id_, doc (showString ":"), prt 0 t, doc (showString "where"), prt 13 e_, doc (showString ":="), prt 0 s])
@@ -227,6 +228,7 @@ instance Print (E.Abs.ConTag' a) where
 
 instance Print (E.Abs.S' a) where
   prt i = \case
+    E.Abs.SCallable _ id_ t -> prPrec i 0 (concatD [doc (showString "callable"), prt 0 id_, doc (showString ":"), prt 0 t])
     E.Abs.SE _ e_ -> prPrec i 0 (concatD [prt 0 e_])
     E.Abs.If _ e_ s1 s2 -> prPrec i 0 (concatD [doc (showString "if"), prt 0 e_, doc (showString "then"), prt 0 s1, doc (showString "else"), prt 0 s2, doc (showString "end")])
     E.Abs.While _ e_ s -> prPrec i 0 (concatD [doc (showString "while"), doc (showString "("), prt 0 e_, doc (showString ")"), prt 0 s])

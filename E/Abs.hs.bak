@@ -31,6 +31,7 @@ data D' a
     | KindSig a UIdent (T' a)
     | TySyn a (ConArgs' a) (T' a)
     | Import a (ModuleName' a)
+    | GlobalTyDecl a (GlobalRegion' a) Ident (T' a)
     | Global a (GlobalRegion' a) (VarBind' a)
     | Data a (ConArgs' a) (DataRHS' a)
     | Tag a (ConArgs' a) (T' a) [ConTag' a]
@@ -215,6 +216,7 @@ instance HasPosition D where
     KindSig p _ _ -> p
     TySyn p _ _ -> p
     Import p _ -> p
+    GlobalTyDecl p _ _ _ -> p
     Global p _ _ -> p
     Data p _ _ -> p
     Tag p _ _ _ -> p
