@@ -239,6 +239,9 @@ declToADecls = \case
   --Dyn things
   Defun loc (Ident nm) e s -> binding ADynThing loc nm $ DTDefun (e,s)
   Instance loc (Ident nm) t e s -> binding ADynThing loc nm $ DTInstance (t,e,s)
+  GlobalTyDecl loc gr ident t ->
+    declToADecls (TySig loc ident t) ++
+    declToADecls (Global loc gr $ JustVar loc ident)
   Global loc gr vb ->
     let r = globalRegionToRegion gr
         (nm,me) = desugarVarBind vb

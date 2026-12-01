@@ -224,6 +224,7 @@ D : 'default' UIdent '=' T { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.A
   | UIdent ':' T { (fst $1, E.Abs.KindSig (fst $1) (snd $1) (snd $3)) }
   | 'type' ConArgs '=' T { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.TySyn (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $2) (snd $4)) }
   | 'import' ModuleName { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.Import (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $2)) }
+  | GlobalRegion Ident ':' T { (fst $1, E.Abs.GlobalTyDecl (fst $1) (snd $1) (snd $2) (snd $4)) }
   | GlobalRegion VarBind { (fst $1, E.Abs.Global (fst $1) (snd $1) (snd $2)) }
   | 'data' ConArgs '=' DataRHS { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.Data (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $2) (snd $4)) }
   | 'tag' ConArgs '=' T 'where' '{' ListConTag '}' { (uncurry E.Abs.BNFC'Position (tokenLineCol $1), E.Abs.Tag (uncurry E.Abs.BNFC'Position (tokenLineCol $1)) (snd $2) (snd $4) (snd $7)) }

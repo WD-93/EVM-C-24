@@ -44,6 +44,7 @@ transD x = case x of
   E.Abs.KindSig _ uident t -> failure x
   E.Abs.TySyn _ conargs t -> failure x
   E.Abs.Import _ modulename -> failure x
+  E.Abs.GlobalTyDecl _ globalregion ident t -> failure x
   E.Abs.Global _ globalregion varbind -> failure x
   E.Abs.Data _ conargs datarhs -> failure x
   E.Abs.Tag _ conargs t contags -> failure x

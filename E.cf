@@ -35,7 +35,9 @@ CACons. ConArgs ::= ConArgs Ident;
 Import. D ::= "import" ModuleName;
 MNil. ModuleName ::= UIdent;
 MCons. ModuleName ::= UIdent "." ModuleName;
---Ex: memory x : UInt 16
+--Syntactic sugar for one-line global decls: memory x : T
+GlobalTyDecl. D ::= GlobalRegion Ident ":" T;
+--Ex: memory x; code y = e
 Global. D ::= GlobalRegion VarBind;
 --Need to add code at least, since Im converting static to code globals
 Memory. GlobalRegion ::= "memory";

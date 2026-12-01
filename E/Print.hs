@@ -160,6 +160,7 @@ instance Print (E.Abs.D' a) where
     E.Abs.KindSig _ uident t -> prPrec i 0 (concatD [prt 0 uident, doc (showString ":"), prt 0 t])
     E.Abs.TySyn _ conargs t -> prPrec i 0 (concatD [doc (showString "type"), prt 0 conargs, doc (showString "="), prt 0 t])
     E.Abs.Import _ modulename -> prPrec i 0 (concatD [doc (showString "import"), prt 0 modulename])
+    E.Abs.GlobalTyDecl _ globalregion id_ t -> prPrec i 0 (concatD [prt 0 globalregion, prt 0 id_, doc (showString ":"), prt 0 t])
     E.Abs.Global _ globalregion varbind -> prPrec i 0 (concatD [prt 0 globalregion, prt 0 varbind])
     E.Abs.Data _ conargs datarhs -> prPrec i 0 (concatD [doc (showString "data"), prt 0 conargs, doc (showString "="), prt 0 datarhs])
     E.Abs.Tag _ conargs t contags -> prPrec i 0 (concatD [doc (showString "tag"), prt 0 conargs, doc (showString "="), prt 0 t, doc (showString "where"), doc (showString "{"), prt 0 contags, doc (showString "}")])
