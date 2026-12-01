@@ -106,7 +106,8 @@ data PreModule = PreModule {
   pmTagTypes :: MNL ([Located Name],T,[(Located Name, E)]),
   pmConTags :: MNL (Name,E), --parent tycon, tag expr
   pmConstructors :: MNL ConInfo,
-  pmFields :: MNL FieldInfo
+  pmFields :: MNL FieldInfo,
+  pmCallable :: Set (B T)
   }
   deriving (Eq,Ord,Read,Show)
 data PMDynamicThing = PMDefun (Located (E,S))
@@ -127,7 +128,7 @@ data ConflictingDecls = CDDefaults Name (SL T)
                       | CDFields Name (SL FieldInfo)
   deriving (Eq,Ord,Read,Show)
 deconflictBucket :: DeclBucket -> Either [ConflictingDecls] PreModule
-deconflictBucket (DB dflts tsigs ksigs dts sts tts cts cons fs is ndeps) =
+deconflictBucket (DB dflts tsigs ksigs dts sts tts cts cons fs is ndeps clbl) =
   runErrors $ PreModule <$>
   dc CDDefaults dflts <*>
   dc CDTySigs tsigs <*>
@@ -137,7 +138,8 @@ deconflictBucket (DB dflts tsigs ksigs dts sts tts cts cons fs is ndeps) =
   dc CDTagTypes tts <*>
   dc CDConTags cts <*>
   dc CDConstructors cons <*>
-  dc CDFields fs
+  dc CDFields fs <*>
+  pure clbl
   --Imports are dropped, they're no longer relevant
   where
     forEach f k2vs =

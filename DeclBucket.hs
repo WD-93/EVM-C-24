@@ -93,6 +93,7 @@ data ADecl = ADefault (B T)
            | AConTag (B (Name,E))
            | AImport (Located ModName)
            | ANestedDeps (Set (Located ModName))
+           | ACallable (B T)
   deriving (Eq,Ord,Read,Show)
 data DeclBucket = DB {
   dbDefaults :: MSL T, --loc->"default ..."
@@ -111,7 +112,9 @@ data DeclBucket = DB {
   --unnecessary S.unions.
   --Note this includes only the syntactically obvious deps, not transitive
   --deps.
-  dbNestedDeps_ :: Set (Located ModName)
+  dbNestedDeps_ :: Set (Located ModName),
+  --TODO add location info?
+  dbCallable :: Set (B T)
   }
   deriving (Eq,Ord,Read,Show,Lift)
 --I've added contract objects which allow child contracts to be defined in
@@ -192,13 +195,14 @@ data FieldInfo = IsTag {fiBoxed :: Bool, fiParentTyCon :: Located Name}
                            fiParentTyCon :: Located Name,
                            fiParentCon :: Located Name}
   deriving (Eq,Ord,Read,Show,Lift)
-emptyBucket = DB e e e e e e e e e S.empty S.empty
+emptyBucket :: DeclBucket
+emptyBucket = DB e e e e e e e e e S.empty S.empty S.empty
   where e :: Map k v
         e = M.empty
-unionBucket (DB a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11)
-  (DB b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b11) =
+unionBucket (DB a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12)
+  (DB b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b11 b12) =
   DB (u a1 b1) (u a2 b2) (u a3 b3) (u a4 b4) (u a5 b5) (u a6 b6) (u a7 b7)
-  (u a8 b8) (u a9 b9) (S.union a10 b10) (S.union a11 b11)
+  (u a8 b8) (u a9 b9) (S.union a10 b10) (S.union a11 b11) (S.union a12 b12)
   where u m1 m2 = M.unionWith S.union m1 m2
 unionBuckets :: Foldable t => t DeclBucket -> DeclBucket
 unionBuckets dbs = foldr unionBucket emptyBucket dbs
@@ -228,11 +232,13 @@ adeclToBucket = \case
   AConTag (k,v) -> e{dbConTags=s k v}
   AImport mnm -> e{dbImports_=S.singleton mnm}
   ANestedDeps mnms -> e{dbNestedDeps_=mnms}
+  ACallable kv -> e{dbCallable=S.singleton kv} 
   where e = emptyBucket
         s k v = M.singleton k $ S.singleton v
 
 declToADecls :: D -> [ADecl]
 declToADecls = \case
+  DCallable loc (Ident nm) t -> binding ACallable loc nm t
   Default loc (UIdent nm) t -> binding ADefault loc nm t
   TySig loc (Ident nm) t -> binding ATySig loc nm t
   KindSig loc (UIdent nm) t -> binding AKindSig loc nm t
