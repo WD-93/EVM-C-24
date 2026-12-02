@@ -413,7 +413,8 @@ data Module = Module {
   --Var ".foo" :$ e.
 
   --The top-level callable set. Each f in (f,t) must be in defuns.
-  callable :: Set (Name,T)
+  --Becomes Right params after type inference.
+  callable :: Set (Name, Either T [T])
   
   --A counter for new names for lifting strings to static byte array decls,
   --inserted as a hack to avoid having to change the desugar monad's type.

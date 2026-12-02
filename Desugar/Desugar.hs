@@ -123,12 +123,13 @@ desugar pm = do
 
 --clbl <- processCallable (M.keysSet fs) $ pmCallable pm
 --For each (f,(t,loc)), desugar t and require f is a function.
-processCallable :: Set Name -> Set (DB.B DB.T) -> Either DError (Set (Name,T))
+processCallable :: Set Name -> Set (DB.B DB.T) ->
+                   Either DError (Set (Name, Either T [T]))
 processCallable fs bts =
   S.fromList <$> forM (S.toList bts) (
   \(f,(pt,loc)) ->
     if f `elem` fs
-    then return (f, desugarT pt)
+    then return (f, Left $ desugarT pt)
     --TODO add loc? That would require a new import in Desugar.DTs
     else Left $ CallableDeclOfNonFunction f
   )
