@@ -247,6 +247,7 @@ data TCModuleError = InCheckTySig Name SigError
                    | KindDefaultsToPolymorphicType Name T
                    | KindDefaultMismatch Name HMError
                    | InCheckConTag Name HMError
+                   | CallableDeclDoesn'tMatch Name T T BindError
   deriving (Eq,Ord,Read,Show)
 data SigError = MissingDefinition
               | BadKindInSig Scheme HMError
@@ -980,9 +981,12 @@ inferTypes m = do
   glob2e <- checkWSigs m' goG globals sigglobs
   --TODO add DT tag inference here
   dts <- inferConTags m'
+  --Check callable decls, transform from f : T to f @ params.
+  clbl <- checkCallable m'
   return m'{defuns = M.unions [fun2class,fun2def,defuns m'],
             globals = M.union glob2e $ globals m',
-            dtsInfo = dts
+            dtsInfo = dts,
+            callable = clbl
            }
   where go m = \case
           [] -> return m
@@ -1027,6 +1031,27 @@ inferTypes m = do
                             (e',t) <- typeOf e
                             return ((r,Just e'),Ptr (region2T r) t)
                           Nothing -> return ((r,Nothing),TyVar "whatever")
+
+checkCallable :: Ord a =>
+  Module ->
+  Either TCModuleError (Set (Name,Either a [T]))
+checkCallable m' =
+  S.fromList <$> forM (S.toList $ callable m')
+  (\(f,Left t) ->
+     case M.lookup f $ tysigs m' of
+       Nothing -> error $ "The callable function " ++ f ++ " has no tysig!?"
+       Just (vs,polyt) ->
+         case bindT polyt t of
+           Left bindErr ->
+             Left $ CallableDeclDoesn'tMatch f t polyt bindErr
+           Right v2t ->
+             return (f,Right $ map (\v ->
+                                      case M.lookup v v2t of
+                                        --Implies a v in vs is not bound,
+                                        --which is impossible.
+                                        Nothing -> error "!?"
+                                        Just t -> t) vs)
+  )
 
 --Given a TC'd module where every global and function already has a tysig:
 --for each datatype DT params:
