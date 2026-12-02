@@ -95,6 +95,7 @@ data DError = --DuplicateDefun Name
             | BadConInPattern DB.E
             | FieldsDoNotMatchConInRecord Name (Set Name)
             | DuplicateFieldsInRecord Name (Map Name Int)
+            | CallableDeclOfNonFunction Name
   deriving (Eq,Ord,Read,Show)
 
 --Boilerplate instances... todo recommend BNFC does this

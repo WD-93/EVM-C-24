@@ -102,6 +102,7 @@ desugar pm = do
                           PMInstances ltess -> Just $ Right $ S.map fst ltess
                           _ -> Nothing) dthings
   (dtsi,defaultDTKinds) <- processDTs di pm
+  clbl <- processCallable (M.keysSet fs) $ pmCallable pm
   --The module on which context-dependent desugaring will be performed
   let mod = Module{
         tysigs = tsigs,
@@ -111,7 +112,8 @@ desugar pm = do
         tysyns = tsyns,
         globals = gs,
         defuns = fs,
-        dtsInfo = dtsi
+        dtsInfo = dtsi,
+        callable = clbl
         }
   --Rules:
   enforceRules mod
@@ -119,6 +121,17 @@ desugar pm = do
   contextDependentDesugar mod
     where getTs field = M.map (\(pt,_loc) -> desugarT pt) $ field pm
 
+--clbl <- processCallable (M.keysSet fs) $ pmCallable pm
+--For each (f,(t,loc)), desugar t and require f is a function.
+processCallable :: Set Name -> Set (DB.B DB.T) -> Either DError (Set (Name,T))
+processCallable fs bts =
+  S.fromList <$> forM (S.toList bts) (
+  \(f,(pt,loc)) ->
+    if f `elem` fs
+    then return (f, desugarT pt)
+    --TODO add loc? That would require a new import in Desugar.DTs
+    else Left $ CallableDeclOfNonFunction f
+  )
 --For each DT in sthings:
 --If it is boxed, it has a boxed tag iff it has a tag decl or its ImplDT
 --has a tag.

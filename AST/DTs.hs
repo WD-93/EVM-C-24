@@ -405,13 +405,16 @@ data Module = Module {
   --All the datatype information merged into a single field; parameterized by
   --E because data and tag decls are desugared into DTInfo P.E before E
   --desugaring can be applied.
-  dtsInfo :: DTsInfo E
+  dtsInfo :: DTsInfo E,
   --Constructors are not given a function type because they're not functions.
   --When compiling, underapplied constructors
   --are treated as an error in order to simplify the language.
   --Fields have their own namespace; during type inference e.foo becomes
   --Var ".foo" :$ e.
 
+  --The top-level callable set. Each f in (f,t) must be in defuns.
+  callable :: Set (Name,T)
+  
   --A counter for new names for lifting strings to static byte array decls,
   --inserted as a hack to avoid having to change the desugar monad's type.
   --anonStaticCtr :: Int
