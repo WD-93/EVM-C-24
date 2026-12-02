@@ -247,7 +247,11 @@ data TCModuleError = InCheckTySig Name SigError
                    | KindDefaultsToPolymorphicType Name T
                    | KindDefaultMismatch Name HMError
                    | InCheckConTag Name HMError
-                   | CallableDeclDoesn'tMatch Name T T BindError
+                   | InCheckCallableDecl Name CallableDeclError
+  deriving (Eq,Ord,Read,Show)
+data CallableDeclError = CDDoesn'tMatchTySig T T BindError
+                       | CDPolymorphic T
+                       | CDNotType SigError
   deriving (Eq,Ord,Read,Show)
 data SigError = MissingDefinition
               | BadKindInSig Scheme HMError
@@ -419,6 +423,8 @@ polymorphic = not . S.null . tyVars
 --Given a module m, initializes HM, instantiates t and checks it is :: Type
 --Relevant module fields: kindsigs
 --This is only used in tcTySigs, so it can take a scheme instead
+--I now use it in checkCallable as well, but that's fine: I just give it a
+--trivial scheme.
 checkIsType :: Module -> Scheme -> Either SigError ()
 checkIsType m scheme = (case runHM go newHMR{hmKindSigs = kindsigs m,
                                              hmSorts = kinds m
@@ -1038,19 +1044,23 @@ checkCallable :: Ord a =>
 checkCallable m' =
   S.fromList <$> forM (S.toList $ callable m')
   (\(f,Left t) ->
-     case M.lookup f $ tysigs m' of
-       Nothing -> error $ "The callable function " ++ f ++ " has no tysig!?"
-       Just (vs,polyt) ->
-         case bindT polyt t of
-           Left bindErr ->
-             Left $ CallableDeclDoesn'tMatch f t polyt bindErr
-           Right v2t ->
-             return (f,Right $ map (\v ->
-                                      case M.lookup v v2t of
-                                        --Implies a v in vs is not bound,
-                                        --which is impossible.
-                                        Nothing -> error "!?"
-                                        Just t -> t) vs)
+     (? InCheckCallableDecl f) $ do
+      complainIf (polymorphic t) $
+        CDPolymorphic t
+      checkIsType m' ([],t) ? CDNotType
+      case M.lookup f $ tysigs m' of
+        Nothing -> error $ "The callable function " ++ f ++ " has no tysig!?"
+        Just (vs,polyt) ->
+          case bindT polyt t of
+            Left bindErr ->
+              Left $ CDDoesn'tMatchTySig t polyt bindErr
+            Right v2t ->
+              return (f,Right $ map (\v ->
+                                       case M.lookup v v2t of
+                                         --Implies a v in vs is not bound,
+                                         --which is impossible.
+                                         Nothing -> error "!?"
+                                         Just t -> t) vs)
   )
 
 --Given a TC'd module where every global and function already has a tysig:
