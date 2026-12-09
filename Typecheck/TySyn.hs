@@ -12,6 +12,7 @@ import Data.Set (Set(..))
 import qualified Data.Set as S
 import Data.Map (Map(..))
 import qualified Data.Map as M
+import Control.Monad (forM)
 import Control.Monad.State
 import Control.Monad.Reader
 import Control.Monad.Except
@@ -56,6 +57,7 @@ substTySyns m = do
   globs' <- inM "global" globals
   dti <- inM "dtInfo map" $ datatypes . dtsInfo
   ci <- inM "conInfo map" $ conInfo . dtsInfo
+  clbl <- applyTySynsToCallable (callable m) syns
   return m{
     tysigs = tysigs',
     kindsigs = kindsigs',
@@ -63,20 +65,26 @@ substTySyns m = do
     defuns = defuns',
     tysyns = syns,
     globals = globs',
-    dtsInfo = DTsInfo dti ci $ fieldInfo $ dtsInfo m
+    dtsInfo = DTsInfo dti ci $ fieldInfo $ dtsInfo m,
+    callable = clbl
     }
   --It might be possible to use everywhereM to just apply the tysyns to
   --everything in one fell swoop... but I don't want to do that since I want
   --to report where any syn error was thrown.
-  {-
-  
-  
-  --Globals are a list, not a map...
-  globs' <- mapM (\(g,region,t) -> do
-                    t' <- genericApplyTySyns syns t ? In "global" g
-                    return (g,region,t')) $ globals m
-  
--}
+
+--Argh, inM doesn't work cleanly for callable. I'd need to convert the
+--Set (Name,Either T [T]) to a Map Name (Set T) and back.
+applyTySynsToCallable :: Set (Name,Either T [T]) -> Syns ->
+  Either TySynError (Set (Name, Either T [T]))
+applyTySynsToCallable clbl syns =
+  S.fromList <$> forM (S.toList clbl)
+  (\(f,ei_t_params) ->
+     case ei_t_params of
+       Right params -> error "!? premature conversion to params!"
+       Left t -> do
+         t' <- applyTySyns syns t ? In "callable decl" f
+         return (f,Left t'))
+
 inMap :: (Show d, Data d) => String ->
   (Module -> Map Name d) -> Syns ->
   Module -> Either TySynError (Map Name d)
