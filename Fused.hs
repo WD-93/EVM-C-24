@@ -43,21 +43,23 @@ unsafePrint str = unsafePrint' debugFlag str
 
 compileStructured :: Module -> Either FusedError Structured
 compileStructured mod = do
-  ((entrypoint,g2off),fs) <- flip unAE [] $
+  ((entrypoint,clblFs,g2off),fs) <- flip unAE [] $
         flip runStateT initFusedS $
         flip runReaderT mod $
         runFusedM $ do
     --entrypoint is the name of main:()->() in Structured/Core
-    entrypoint <- compileStructuredM
+    --clblFs are the callable monomorphized functions in Structured/Core
+    (entrypoint,clblFs) <- compileStructuredM
     g2off <- placeGlobals
-    return (entrypoint,g2off)
-  return $ fusedS2Structured entrypoint g2off mod fs
+    return (entrypoint,clblFs,g2off)
+  return $ fusedS2Structured entrypoint clblFs g2off mod fs
 fusedS2Structured :: FunVar ->
+                     Set FunVar ->
                      Map Name (Int,Int) ->
                      Module ->
                      FusedS ->
                      Structured
-fusedS2Structured entrypoint g2off m fs = substGlobals g2off Structured {
+fusedS2Structured entrypoint clblFs g2off m fs = substGlobals g2off Structured {
   sdefuns = fsDefuns fs,
   --For code globals: Ptr Code t
   --For r globals: Ptr r t
@@ -67,6 +69,7 @@ fusedS2Structured entrypoint g2off m fs = substGlobals g2off Structured {
   stagSchemes = fsTagSchemes fs,
   sdtsInfo = dtsInfo m,
   ssizeof = fsSizeof fs,
+  scallable = clblFs,
   smain = entrypoint
   }
 --Serializeds in pushes should be normalized to avoid leading zero bytes,
@@ -128,7 +131,10 @@ placeGlobals = do
 --Now returns the entrypoint to the program
 --Adding support for callable declarations: also explores the f @ params
 --for each callable f : T declaration, s.t. f @ params :: T.
-compileStructuredM :: FusedM FunVar
+--To track which monomorphized function names are callable (~exported),
+--I need to return the callable functions as well.
+--When adding library mode, I'll need to change this type.
+compileStructuredM :: FusedM (FunVar,Set FunVar)
 compileStructuredM = do
   --First, find params for main that yield () -> ().
   (tyvars,polyt) <- do msig <- asks (M.lookup "main" . tysigs)
@@ -153,17 +159,19 @@ compileStructuredM = do
   exploreF "main" params
   --Explore f @ params for each callable f : T declaration:
   clbl <- asks callable
-  forM_ (S.toList clbl) $
-    \(f,ei_t_params) ->
-      case ei_t_params of
-        Left t ->
-          error $ "Callable function " ++ f ++ " still has type " ++
-          show t ++ " rather than params!"
-        Right params ->
-          exploreF f params
+  clblFs <- S.fromList <$>
+            forM (S.toList clbl)
+            (\(f,ei_t_params) ->
+              case ei_t_params of
+                Left t ->
+                  error $ "Callable function " ++ f ++ " still has type " ++
+                  show t ++ " rather than params!"
+                Right params -> do
+                  exploreF f params
+                  return $ mkLabel f params)
   --Ensure spawned tasks get run:
   scheduler
-  return $ mkLabel "main" params
+  return (mkLabel "main" params, clblFs)
 
 --Converts the given monomorphic function to a Structured function.
 --Idempotent, is a noop when repeated.

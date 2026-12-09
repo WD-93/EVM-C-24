@@ -46,6 +46,9 @@ data Structured = Structured {
   sdtsInfo :: DTsInfo E,
   --sizeof info
   ssizeof :: Map (Name,[T]) Integer,
+  --The names of callable monomorphized functions must be known in Opt,
+  --so they must be recorded here.
+  scallable :: Set FunVar,
   --Needed because the name of main:()->() in Core will vary based on
   --main's polymorphic type.
   smain :: FunVar
