@@ -126,6 +126,8 @@ placeGlobals = do
                       fromInteger $ off`mod`256)) :) <$> go (off+sz) gszs
 
 --Now returns the entrypoint to the program
+--Adding support for callable declarations: also explores the f @ params
+--for each callable f : T declaration, s.t. f @ params :: T.
 compileStructuredM :: FusedM FunVar
 compileStructuredM = do
   --First, find params for main that yield () -> ().
@@ -149,6 +151,16 @@ compileStructuredM = do
   --When rewriting to support library mode, will instead need to explore the
   --given exported functions.
   exploreF "main" params
+  --Explore f @ params for each callable f : T declaration:
+  clbl <- asks callable
+  forM_ (S.toList clbl) $
+    \(f,ei_t_params) ->
+      case ei_t_params of
+        Left t ->
+          error $ "Callable function " ++ f ++ " still has type " ++
+          show t ++ " rather than params!"
+        Right params ->
+          exploreF f params
   --Ensure spawned tasks get run:
   scheduler
   return $ mkLabel "main" params
