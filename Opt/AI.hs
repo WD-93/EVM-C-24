@@ -268,7 +268,17 @@ initialModState core = do
   let Just fi = M.lookup "$trueMain" fim
       ([],svs) = fiLHS fi
   zipWithM_ unsafeWire initSVs $ map avVal svs
-  return MS{funInfo = M.insert "$trueMain" fi{fiReachable=true} fim}
+  --For simplicity I'll use the same trick for callable functions, overwriting
+  --the old initial value. That's fine since they haven't been wired yet.
+  --Note if importing external asm labels is supported in future, you need
+  --to be careful you're not overwriting $trueMain.
+  --For now callable names and $trueMain can't overlap.
+  clbl <- mapM initialCallableFunInfo $
+          M.restrictKeys (coreDefuns core) (coreCallable core)
+  return MS{funInfo = M.insert "$trueMain" fi{fiReachable=true} $
+                      M.union clbl
+                      fim
+           }
 --[mem,sto,tsto,cd,rd,ext,other]
 --Mem is initially 0
 --Sto and tsto likewise
@@ -289,6 +299,37 @@ initialStateValues =
                 arb,arb]
   where z = exactly 0
         arb = bottom{possKs = All}
+--A callable function is always reachable.
+--Its arguments and state vars are >= *, and $ret >= External.
+--I need to extend label abstract state to accomodate that.
+--External is not a constant, but rather the set of jumpdests external to the
+--EVMC program.
+initialCallableFunInfo :: AIC m =>
+  (BranchValue,OptFunRHS) -> m (FunInfo (S m))
+initialCallableFunInfo (lhs,(ops,branch)) = do
+  reachable <- newChan True
+  alhs <- initialCallableLHS lhs
+  --Copied from initialFunInfo:
+  bi <- do
+    (vars,opsLive) <- initialVarsOps lhs alhs ops
+    return IsFun {fiVars = vars,
+                  fiOpsLive = opsLive
+                 }
+  passed <- initialPassed (fiVars bi) branch
+  ss <- newChan M.empty
+  ps <- newChan M.empty
+  bfss <- newChan M.empty
+  bfps <- newChan M.empty
+  return FI {
+    fiReachable = reachable,
+    fiLHS = alhs,
+    fiBodyInfo = bi,
+    fiPassed = passed,
+    succs = ss,
+    preds = ps,
+    badFunSuccs = bfss,
+    badFunPreds = bfps
+    }
 --Applies to both Core functions and JTs
 initialFunInfo :: AIC m =>
   Either (BranchValue,OptFunRHS) ((Int,Int),[FunVar]) ->
@@ -339,7 +380,23 @@ initialFunInfo ei_fun_jt {-(lhs,(ops,branch))-} = do
 --TODO implement N5 tag scheme, which saves 8 gas per case for DTs with
 --between 3 and 52 constructors (in practice all DTs with >2 constructors except
 --isets with many instructions).
-    
+
+--ws = args ++ [$ret]
+--args >= *
+--ss >= *
+-- $ret >= External
+initialCallableLHS :: AIC m => BranchValue -> m (AValue (S m))
+initialCallableLHS (ws,_,ss) = do
+  let lenws = length ws
+  avargs <- replicateM (lenws-1) constant
+  avret <- AVar <$> newChan False <*> newChan externalLabel
+  avstate <- replicateM (length ss) constant
+  return (avargs ++ [avret], avstate)
+    where
+      constant = AVar <$> newChan False <*> newChan bottom{possKs = All}
+externalLabel :: AbVar
+externalLabel = error "todo"
+      
 --Alloc new AVars for ws, ss. They are bottom and not live by default.
 initialLHS :: AIC m =>
   Either (BranchValue,OptFunRHS) ((Int,Int),[FunVar]) ->

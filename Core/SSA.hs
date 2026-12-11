@@ -71,7 +71,8 @@ ssa core = do
                        )
   return Core {coreDefuns = M.fromList fdefs',
                coreStatic = coreStatic core,
-               coreJTs = coreJTs core
+               coreJTs = coreJTs core,
+               coreCallable = coreCallable core
               }
 --Note: the vars in the BranchValue and branch need to be updated as well.
 ssaFun :: (BranchValue,FunRHS) ->
