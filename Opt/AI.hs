@@ -394,8 +394,6 @@ initialCallableLHS (ws,_,ss) = do
   return (avargs ++ [avret], avstate)
     where
       constant = AVar <$> newChan False <*> newChan bottom{possKs = All}
-externalLabel :: AbVar
-externalLabel = error "todo"
       
 --Alloc new AVars for ws, ss. They are bottom and not live by default.
 initialLHS :: AIC m =>

@@ -24,12 +24,18 @@ data LabelType = Fun | JT | CodeG
 --concept of "expression mentioning".
 --When applying EVM ops, information may flow from labels to constants,
 --but never in the opposite direction.
+--External = bottom{maybeExternal=True} is any of an unknown number of
+--jumpdests external to the EVMC program.
+--unlabel and unconstant should fail if abvar >= External.
 data AbVar = S {funs :: Set Label,
+                maybeExternal :: Bool,
                 jts :: Set Label,
                 codeGs :: Set Label,
                 possKs :: PossKs
                }
   deriving (Eq,Ord,Read)
+externalLabel :: AbVar
+externalLabel = bottom{maybeExternal=True}
 --It would be nice to be able to separate defining the derived dict from
 --setting it as the Show instance.
 instance Show AbVar where
@@ -38,6 +44,7 @@ instance Show AbVar where
       map ($ abv) [funs,jts,codeGs] = show $ possKs abv
     | Just (lt,lab) <- unlabel abv = show lt ++ ":" ++ lab
     | let = "S {funs = " ++ show (funs abv) ++
+            ", maybeExternal = " ++ show (maybeExternal abv) ++ 
             ", jts = " ++ show (jts abv) ++
             ", codeGs = " ++ show (codeGs abv) ++
             ", possKs = " ++ show (possKs abv)
@@ -67,12 +74,13 @@ instance HasTop PossKs where
 --TODO look at deriving plugin machinery
 instance JoinSemilattice AbVar where
   s1 \/ s2 = S{funs = funs s1 \/ funs s2,
+               maybeExternal = maybeExternal s1 \/ maybeExternal s2,
                jts = jts s1 \/ jts s2,
                codeGs = codeGs s1 \/ codeGs s2,
                possKs = possKs s1 \/ possKs s2
               }
 instance HasBottom AbVar where
-  bottom = S S.empty S.empty S.empty None
+  bottom = S S.empty False S.empty S.empty None
 exactly :: Integer -> AbVar
 exactly n = bottom{possKs = K n}
 label lt lab =
@@ -93,7 +101,7 @@ unexactly ab
 --If their union contains 1 element
 unlabel :: AbVar -> Maybe (LabelType,String)
 unlabel ab
-  | possKs ab == None =
+  | possKs ab == None && not (maybeExternal ab) =
     let fs = funs ab
         js = jts ab
         cs = codeGs ab
