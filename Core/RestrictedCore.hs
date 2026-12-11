@@ -57,7 +57,13 @@ data Core_ ops = Core {
   coreJTs :: Map Name ((Int,  -- |word args|
                         Int), -- |state args|
                         [FunVar]
-                      )
+                      ),
+  --Functions in coreCallable are always reachable, so they should never be
+  --pruned. Their args and state variables are LUB'd with * and $ret with
+  --External.
+  --Quirk: they could still be inlined if called once from EVMC.
+  --However, their return should not be fused to a caller.
+  coreCallable :: Set Name
   }
   deriving (Eq,Ord,Read,Show)
 --Rewrites: letrec merge, let merge, inline

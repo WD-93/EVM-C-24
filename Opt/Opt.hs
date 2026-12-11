@@ -632,7 +632,8 @@ etaReduction ms core = do
                  flip M.withoutKeys (M.keysSet f2g) $
                  coreDefuns core,
     coreStatic = M.map (substEtaSer f2g) $ coreStatic core,
-    coreJTs = M.map (substEtaJT f2g) $ coreJTs core
+    coreJTs = M.map (substEtaJT f2g) $ coreJTs core,
+    coreCallable = coreCallable core
     }
   --Let's see what's going wrong...
   --Left $ ThrowOffendingProgram c'

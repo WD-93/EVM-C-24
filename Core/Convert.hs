@@ -39,6 +39,7 @@ structured2core smod = do
                                                 Just ser
                                               _ -> Nothing) $ sglobals smod
               ,coreJTs = M.unions jtmaps
+              ,coreCallable = scallable smod
               }
 --The exiting Core prims stop[], revert[], evm_return[] cannot be defined
 --in Structured because they have nonstandard branches.
