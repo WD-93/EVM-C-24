@@ -677,8 +677,30 @@ fiEquation_ dbg c2ls predsMap badPredsMap (f,fi) = do
             --Maybe live of passed
             unsafePrint' dbg "fieq.mlps"
             mlps <- case branchPassed branch of
-                      Just (wps,sps) ->
+                      Just (wps,sps) -> do
+                        --If externalRet, all passed vars are live
+                        --TODO make less hacky...
+                        externalRet <-
+                          case branch of
+                            Jump Returning (dest:_,_,_) ->
+                              --fmap maybeExternal dest
+                              runCB $ do
+                              let Just ret = M.lookup dest v2abv
+                              ext <- newInChan False
+                              sub <- subChan ret
+                              whenSub sub (\abv ->
+                                             if maybeExternal abv
+                                             then do
+                                               unsafePrint' True
+                                                 "Dbg: this happens!"
+                                               unSub sub
+                                               writeInChan ext True
+                                             else return ()
+                                          )
+                              return $ freeze ext
+                            _ -> newChan False
                         Just <$> livePassed (length wps, length sps) ss bss
+                          externalRet
                       _ -> return Nothing
             let demand = getDemandFromBranch mlps branch
 
@@ -689,7 +711,8 @@ fiEquation_ dbg c2ls predsMap badPredsMap (f,fi) = do
         | Just ((wlen,slen),fs) <- M.lookup f $ coreJTs core -> do
             (lhs,ss,bss) <- fiEqAbVarsJT wlen slen fs ms ps bps
             --Live of passed
-            lps <- livePassed (wlen,slen) ss bss
+            externalRet <- newChan False
+            lps <- livePassed (wlen,slen) ss bss externalRet
             (wavs,savs,passed) <- fiEqLiveJT wlen slen fs lps lhs
             return ((wavs,savs),IsJT, Just passed,ss,bss)
         | otherwise -> error "!?"
@@ -978,8 +1001,9 @@ livePassed :: (AIC m, MonadReader (OptCore, ModState (S m)) m) =>
   (Int,Int) ->
   Chan (S m) (Map FunVar BranchType) ->
   Chan (S m) (Map FunVar (Int,Int)) ->
+  Chan (S m) Bool -> 
   m ([Chan (S m) Bool],[Chan (S m) Bool])
-livePassed (wlen,slen) ss bss = do
+livePassed (wlen,slen) ss bss externalRet = do
   --Can't run askFi in CB ofc...
   fim <- asks $ funInfo . snd
   runCB $ do
@@ -1022,6 +1046,8 @@ livePassed (wlen,slen) ss bss = do
                      mapM (`writeInChan` True) sins
                      unSub sub
                 )
+    --If the branch returns to External, all of its passed are live.
+    mapM_ (externalRet `implies`) $ wins ++ sins
     return $ freeze (wins,sins)
       where
         --Similar to lubLink (defined in a where), except implies unsubs itself

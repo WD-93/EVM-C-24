@@ -27,7 +27,7 @@ import Control.Monad.State
 import Control.Arrow ((***))
 
 --Whether to print debug messages
-debugFlag = True
+debugFlag = False
 unsafePrint str = unsafePrint' debugFlag str
 --Whether to check for malformed Core after every non-identity opt rule
 --application.
