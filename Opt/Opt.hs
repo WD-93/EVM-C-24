@@ -27,7 +27,7 @@ import Control.Monad.State
 import Control.Arrow ((***))
 
 --Whether to print debug messages
-debugFlag = False
+debugFlag = True
 unsafePrint str = unsafePrint' debugFlag str
 --Whether to check for malformed Core after every non-identity opt rule
 --application.
@@ -77,6 +77,7 @@ optimize core = do
   ms <- ai core ? OptAIError
   coreLint ms core
   unsafePrint "Starting opt!"
+  unsafePrint $ "Defuns: " ++ show (M.keys $ coreDefuns core)
   applyRules ms core [("pruneUnreachableFuns",
                        pruneUnreachableFuns)
                       ,("revertDivergent",
@@ -145,7 +146,7 @@ pruneUnreachableFuns ms core =
       unreachableJTs = unreachable coreJTs
       --Short-circuiting: if there's nothing to prune don't traverse
   in do
-    --unsafePrint $ "unreachableFuns = " ++ show unreachableFuns
+    unsafePrint $ "unreachableFuns = " ++ show unreachableFuns
     --unsafePrint $ "unreachableJTs = " ++ show unreachableJTs
     if S.null unreachableFuns && S.null unreachableJTs
       then return core
@@ -608,6 +609,9 @@ allocVar v = do
 --If f lhs = let x = g in jump g lhs, then f ~ g and f can be removed.
 --Infinite loops have been eliminated, so removing f is now safe.
 --Restrict to intraprocedural jumps to avoid confusing AI.
+--If a callable function such as f is eta-reducible to g
+--(which will always be the case since the function entrypoints are trivial
+--basic blocks), then g must be marked callable.
 etaReduction :: OptRule
 etaReduction ms core = do
   let fdefs = M.toList $ coreDefuns core
@@ -633,7 +637,13 @@ etaReduction ms core = do
                  coreDefuns core,
     coreStatic = M.map (substEtaSer f2g) $ coreStatic core,
     coreJTs = M.map (substEtaJT f2g) $ coreJTs core,
-    coreCallable = coreCallable core
+    --If a callable f is reduced to g, g must be marked as callable.
+    coreCallable =
+        S.map (\f ->
+                 case M.lookup f f2g of
+                   Just g -> g
+                   Nothing -> f) $
+        coreCallable core
     }
   --Let's see what's going wrong...
   --Left $ ThrowOffendingProgram c'
