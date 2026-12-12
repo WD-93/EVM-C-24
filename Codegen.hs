@@ -184,6 +184,8 @@ trueMain = "$trueMain"
 --Bugfix: the continuation of a badfun call is reachable.
 --Since the badfun is not Core code, I can't inspect it and tell how long it is;
 --I'll instead treat it as a direct jump.
+--Update: BBs may also be reachable from any callable BB, so the CFG is no
+--longer necessarily connected.
 {-
 Algo:
 depth = {}
@@ -197,18 +199,38 @@ go d f =
   for each non-continue g in succs[f]:
    go (d+1) g
 -}
+{-
+Updated algo:
+depth = {}
+for entrypoint in trueMain : callable:
+ go 0 entrypoint
+go d f:
+ case depth[f] of
+  Just d' | d' <= d -> return ()
+  _ -> depth[f] = d, recurse on non-cont gs
+
+This could be optimized using Dijkstra's: run the go with lowest d first to
+avoid redundant depth updates.
+-}
 computeDistance :: FrozenModState -> OptCore -> Map FunVar Int
 computeDistance ms core =
-  execState (go 0 trueMain) M.empty
+  execState (mapM_ (go 0) $ trueMain : S.toList (coreCallable core)) M.empty
   where
     go :: Int -> FunVar -> State (Map FunVar Int) ()
     go d f = do
       s <- get
+      case M.lookup f s of
+        Just d' | d' <= d -> return ()
+        _ -> do
+          modify $ M.insert f d
+          forM_ (nonContinues f) $ go $ d+1
+      {-
       if M.member f s
         then return ()
         else do
         modify $ M.insert f d
         forM_ (nonContinues f) $ go $ d+1
+      -}
     nonContinues f =
       case M.lookup f $ funInfo ms of
         Nothing -> error "!?"
