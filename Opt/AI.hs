@@ -685,17 +685,23 @@ fiEquation_ dbg c2ls predsMap badPredsMap (f,fi) = do
                             Jump Returning (dest:_,_,_) ->
                               --fmap maybeExternal dest
                               runCB $ do
-                              let Just ret = M.lookup dest v2abv
+                              let Just ret = --M.lookup dest v2abv
+                                    avVal <$> (M.lookup dest $ fiVars $
+                                               fiBodyInfo fi)
                               ext <- newInChan False
                               sub <- subChan ret
                               whenSub sub (\abv ->
                                              if maybeExternal abv
                                              then do
-                                               unsafePrint' True
-                                                 "Dbg: this happens!"
+                                               --unsafePrint' True $
+                                               --  "Dbg: " ++ f ++
+                                               --" rets to ext!"
                                                unSub sub
                                                writeInChan ext True
                                              else return ()
+                                             {-unsafePrint' True $
+                                               "Dbg: " ++ f ++ " " ++
+                                                  show abv-}
                                           )
                               return $ freeze ext
                             _ -> newChan False

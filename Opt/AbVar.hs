@@ -40,8 +40,11 @@ externalLabel = bottom{maybeExternal=True}
 --setting it as the Show instance.
 instance Show AbVar where
   show abv
-    | S.null $ S.unions $
-      map ($ abv) [funs,jts,codeGs] = show $ possKs abv
+    | abv == bottom{possKs = possKs abv} = show $ possKs abv
+    | abv == externalLabel = "Ext"
+    -- | (S.null $ S.unions $
+    --  map ($ abv) [funs,jts,codeGs]) &&
+    --  not (maybeExternal abv) = show $ possKs abv
     | Just (lt,lab) <- unlabel abv = show lt ++ ":" ++ lab
     | let = "S {funs = " ++ show (funs abv) ++
             ", maybeExternal = " ++ show (maybeExternal abv) ++ 

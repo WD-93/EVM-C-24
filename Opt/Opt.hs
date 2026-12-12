@@ -78,6 +78,13 @@ optimize core = do
   coreLint ms core
   unsafePrint "Starting opt!"
   unsafePrint $ "Defuns: " ++ show (M.keys $ coreDefuns core)
+  unsafePrint $ "Callable: " ++ show (coreCallable core)
+  --unsafePrint $ show $ M.map (\(lhs,(ops,branch)) -> branch) $
+  --  M.restrictKeys (coreDefuns core) (coreCallable core)
+  unsafePrint $ "Size: " ++ show (length $ show core)
+  --if length (show core) == 4869
+  --  then Left $ ThrowOffendingProgram core
+  --  else return ()
   applyRules ms core [("pruneUnreachableFuns",
                        pruneUnreachableFuns)
                       ,("revertDivergent",
