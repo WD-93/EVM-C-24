@@ -69,7 +69,7 @@ fusedS2Structured entrypoint clblFs g2off m fs = substGlobals g2off Structured {
   stagSchemes = fsTagSchemes fs,
   sdtsInfo = dtsInfo m,
   ssizeof = fsSizeof fs,
-  scallable = clblFs,
+  scallable = clblFs `S.union` fsCallable fs,
   smain = entrypoint
   }
 --Serializeds in pushes should be normalized to avoid leading zero bytes,
@@ -1530,10 +1530,30 @@ convertS s = cleanup $
       putScope scope
     A.Break -> getScope >>= (emitStmt . IR.Break)
     A.Continue -> getScope >>= (emitStmt . IR.Continue)
+    Callable ef ->
+      case ef of
+        TyApp f params -> do
+          isFun <- liftFused $ do
+            mod <- ask
+            return $ M.member f $ defuns mod
+          if isFun
+            then do
+            liftFused $ exploreF f params
+            markAsCallable f params
+            else throwError $ NonFunctionInCallable f params
+        _ -> throwError $ CompilerErrorMalformedEInCallable ef
   where cleanup m = do
           scope <- getScope
           m
           putScope scope
+
+--Mark a function instance as callable by adding its mangled name to
+--fsCallable.
+markAsCallable :: Name -> [T] -> FusedFunM ()
+markAsCallable f ts =
+  liftFused $ modify $
+  \s -> s{fsCallable = S.insert (mkLabel f ts) $ fsCallable s}
+
 {-
 Behavior: branch on the top-level constructor; if no case matches revert.
 If cases = {}, simply revertValue().

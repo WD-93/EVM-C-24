@@ -1558,6 +1558,9 @@ inferBlock' ret ss =
                  _ -> (:) <$> go s <*> inferBlock' ret ss) ss
   --go handles all the cases but declare since they don't modify scope
   where go = \case
+          Callable ef ->
+            --The check that f is a function occurs in Fused.
+            (Callable . fst) <$> typeOf ef
           SE e -> SE <$> fst <$> typeOf e
           Return e -> do
             --unsafePrint "Typing return value..."

@@ -564,6 +564,8 @@ desugarS :: DInfo ->
   DB.S -> Either DError S
 desugarS di = go
   where go = \case
+          P.SCallable loc (Ident f) pt ->
+            return $ Callable $ Var f ::: desugarT pt
           P.SE _loc pe -> SE <$> goe pe
           P.If _loc i t e -> Ifte <$> goe i <*> go t <*> go e
           P.While _loc e s -> While <$> goe e <*> go s

@@ -91,6 +91,7 @@ unshadowFun (p,s) =
 unshadowS :: S -> Unshadow S
 unshadowS = go
   where go = \case
+          Callable e -> return $ Callable e
           SE e -> SE <$> ue e
           Return e -> Return <$> ue e
           Ifte i t e ->

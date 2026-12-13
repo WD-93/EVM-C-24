@@ -77,6 +77,9 @@ data FusedS = FS {
                                Integer, --size of field
                                T --monomorphic type
                               ),
+  --callable f : polyT statements require that the callable set be dynamically
+  --expanded during monomorphic function instantiation.
+  fsCallable :: Set Name,
   --A general-purpose counter; used for allocating IR var names to start with.
   fsCtr :: Integer,
   --All functions, globals and datatypes reachable from main:()->() must be
@@ -127,6 +130,7 @@ initFusedS = FS {
   --fsTags = M.empty,
   fsTagSchemes = M.empty,
   fsOffsets = M.empty,
+  fsCallable = S.empty,
   fsCtr = 0,
   fsRunQueue = []
   }
@@ -155,6 +159,9 @@ data FusedError = GenericFE String
                 --addressOf-specific (&e):
                 | AddressOfCan'tHandle E
                 | UnevaluableEP String --I show it because EP is defined in
+                --Callable errors:
+                | NonFunctionInCallable Name [T]
+                | CompilerErrorMalformedEInCallable E
                 --Fused.
                 --Searching for getFieldInfo before exploreD
                 | InConstructCon Name [T] FusedError

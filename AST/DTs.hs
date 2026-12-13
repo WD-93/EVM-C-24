@@ -315,7 +315,14 @@ data S = SE E --required because := has been moved to E
        --order, so var x = 1, y = x + x; is valid.
        --Added a Maybe T to ensure type info is nearby when compiling the
        --type-checked function to the structured IR.
-       | Declare [(Name,Maybe T,E)] 
+       | Declare [(Name,Maybe T,E)]
+       --A callable f : polyT statement is equivalent to a callable f : T
+       --statement for each T which polyT gets instantiated to as the function
+       --containing the statement is monomorphized.
+       --f : T is represented as an E before and after type inference,
+       --enabling compatibility with HM's typeof, tau substitution and SCC
+       --partition.
+       | Callable E
   deriving (Eq,Ord,Read,Show,Data)
 --Determines whether an expr is a valid LHS for assignment
 --Anonymous structs removed, so no struct patterns or #ix
