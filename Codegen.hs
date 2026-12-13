@@ -342,7 +342,9 @@ decorateBBs f2dist ms core =
              --IOW, if #(badFunPreds f)>0 then f is jumped to. 
          in (npreds > 1
              || (not (M.member f g2f) && npreds > 0)
-             || (not $ M.null $ unId $ badFunPreds fi),
+             || (not $ M.null $ unId $ badFunPreds fi)
+             --Bugfix: callable functions must have jumpdests
+             || f `elem` coreCallable core,
              --Whether f falls through:
              M.member f f2g,
              def
