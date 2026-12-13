@@ -23,6 +23,8 @@ module Compiler
  ,pipeline2core'
  ,pipeline2ssa'
  ,pipeline2opt'
+ ,pipeline2asm'
+ ,printasm'
  ) where
 
 --Imports the modules for each step, handles running the pipeline
@@ -192,6 +194,14 @@ pipeline2ssa' pm = do
 pipeline2opt' pm = do
   ssacore <- pipeline2ssa' pm
   opt ssacore ? OptError
+pipeline2asm' pm = do
+  optcore <- pipeline2opt' pm
+  codegen' optcore ? CodegenError
+printasm' :: PreModule -> IO ()
+printasm' pm =
+  case pipeline2asm' pm of
+    Left err -> error $ show err
+    Right asms -> mapM_ (putStrLn . prettyAsm) asms
   
 --New workflow for the test pipeline:
 --The given string is parsed, converted to a bucket and given the module name
