@@ -27,7 +27,7 @@ import Control.Monad.State
 import Control.Arrow ((***))
 
 --Whether to print debug messages
-debugFlag = True
+debugFlag = False
 unsafePrint str = unsafePrint' debugFlag str
 --Whether to check for malformed Core after every non-identity opt rule
 --application.
@@ -115,11 +115,11 @@ applyRules ms core ((description,rule):rules) = do
   --unsafePrint $ "done with " ++ description
   --Nasty trick: I know it fails for Test.Shrinking when len = 20947.
   --I'll print it then to have a look at what's going on!
-  let len = (length $ show core)
-  unsafePrint $ "length $ show core': " ++ show len
-  if len == 4204
-    then Left $ ThrowOffendingProgram core
-    else return ()
+  --let len = (length $ show core)
+  --unsafePrint $ "length $ show core': " ++ show len
+  --if len == 4204
+  --  then Left $ ThrowOffendingProgram core
+  --  else return ()
   if core == core'
     then do
     --unsafePrint "It didn't change!"

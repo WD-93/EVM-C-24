@@ -26,7 +26,7 @@ import Control.Monad.Reader
 import Control.Monad
 import Control.Arrow ((***))
 
-debugFlag = True
+debugFlag = False
 unsafePrint str = unsafePrint' debugFlag str
 
 --TODO:
@@ -788,7 +788,10 @@ fiEqAbVars ei_fun_jt ms fi ps bps =
 fiEqAbVarsFun_ dbg c2ls ws ss ops branch ms fi ps bps = do
   --Allocate lhs abvar chans
   unsafePrint' dbg "feavf.lhsAbVars"
-  lhs@(wchs,schs) <- lhsAbVars ms (length ws, length ss) ps bps
+  --Passing initial lhs:
+  let (initws,initss) = (map avVal *** map avVal) $ fiLHS fi
+  
+  lhs@(wchs,schs) <- lhsAbVars ms (length ws, length ss) ps bps (initws,initss)
   --Assign them to their corresponding Vars
   let initVars = M.fromList $ zip (ws ++ ss) (wchs ++ schs)
   unsafePrint' dbg "feavf.aiOps"
@@ -797,7 +800,9 @@ fiEqAbVarsFun_ dbg c2ls ws ss ops branch ms fi ps bps = do
   (ss,bss) <- aiSuccs fi finalVars branch 
   return (lhs,finalVars,ss,bss)
 fiEqAbVarsJT wlen slen fs ms ps bps = do
-  lhs <- lhsAbVars ms (wlen,slen) ps bps
+  --A JT is never callable, so I can pass a dummy initial lhs to it
+  bot <- newChan bottom
+  lhs <- lhsAbVars ms (wlen,slen) ps bps (repeat bot, repeat bot)
   ss <- newChan $ M.fromList $ zip fs $ repeat Normal
   bss <- newChan M.empty
   return (lhs,ss,bss)
@@ -1537,11 +1542,20 @@ lhsAbVars :: AIC m =>
   (Int,Int) -> --lhs word and state var arity
   Chan (S m) (Map FunVar BranchType) -> --predecessors
   Chan (S m) (Map FunVar (Int,Int)) -> --f's which call badfun and continue here
+  ([Chan (S m) AbVar],[Chan (S m) AbVar]) -> --initial lhs
+  --(TODO optimize by initializing callable here instead of wiring)
   m ([Chan (S m) AbVar],[Chan (S m) AbVar])
-lhsAbVars ms (lenw,lens) predecessors badPredecessors =
+lhsAbVars ms (lenw,lens) predecessors badPredecessors (initws,initss) =
   runCB $ do
   (wins,sins) <- ((,) <$> replicateM lenw (newInChan bottom)
                   <*> replicateM lens (newInChan bottom))
+  --Due to callable, the assumption that lhs is initially bottom and grows
+  --only via preds is no longer true!
+  --Quick fix: I'll wire initial lhs to final. That's inefficient, since
+  --it's also wired in the other direction. TODO set the initial value of
+  --the final lhs (i.e. (wins,sins)) based on whether the f is callable.
+  zipWithM_ lubLink (initws++initss) $ wins ++ sins
+  
   flip subMapDelta predecessors
     (\f branchType ->
         case M.lookup f $ funInfo ms of
@@ -1595,12 +1609,13 @@ lhsAbVars ms (lenw,lens) predecessors badPredecessors =
                mapM_ (modInChan (\/ bottom{possKs=All})) sins
     )
   return $ freeze (wins,sins)
-  where
-    lubLink :: (JoinSemilattice a, Eq a) =>
-               Chan s a -> InChan s iv a -> CB s iv ()
-    lubLink from to = do
-      subWhenChan (\a -> modInChan (\/ a) to) from
-      return ()
+
+--Lifted to a top-level definition because I now also use it in lhsAbVars.
+lubLink :: (JoinSemilattice a, Eq a) =>
+           Chan s a -> InChan s iv a -> CB s iv ()
+lubLink from to = do
+  subWhenChan (\a -> modInChan (\/ a) to) from
+  return ()
 
 -- $trueMain has no preds, so its lhs remains constant.
 -- TODO set $trueMain to reachable.
