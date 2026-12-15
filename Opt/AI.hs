@@ -268,15 +268,34 @@ initialModState core = do
   let Just fi = M.lookup "$trueMain" fim
       ([],svs) = fiLHS fi
   zipWithM_ unsafeWire initSVs $ map avVal svs
+  unsafeWire true $ fiReachable fi
   --For simplicity I'll use the same trick for callable functions, overwriting
   --the old initial value. That's fine since they haven't been wired yet.
   --Note if importing external asm labels is supported in future, you need
   --to be careful you're not overwriting $trueMain.
   --For now callable names and $trueMain can't overlap.
-  clbl <- mapM initialCallableFunInfo $
-          M.restrictKeys (coreDefuns core) (coreCallable core)
-  return MS{funInfo = M.insert "$trueMain" fi{fiReachable=true} $
-                      M.union clbl
+  --clbl <- mapM initialCallableFunInfo $
+  --        M.restrictKeys (coreDefuns core) (coreCallable core)
+
+  --Using same approach as $trueMain (LUBing instead of reallocating) for
+  --callable:
+  let clbl = M.intersectionWith (,) (coreDefuns core) $
+             M.restrictKeys fim $ coreCallable core
+  forM_ clbl $ \((lhs,(ops,branch)),fi) -> do
+    unsafeWire true $ fiReachable fi
+    alhs <- initialCallableLHS lhs
+    --copied from unsafeWire logic:
+    let wireVal (ws1,ss1) (ws2,ss2) =
+          zipWithM_ unsafeWireAV (ws1++ss1) (ws2++ss2)
+    wireVal alhs $ fiLHS fi
+    --Extreme measure: print when any var in fiVars fi is updated
+    forM_ (M.toList $ fiVars $ fiBodyInfo fi) $ \(v,vch) -> runCB $ do
+      subWhenChan (\abv -> unsafePrint $
+                    "Updated clbl var: " ++ show (v,abv)) $ avVal vch
+      return ()
+    
+  return MS{funInfo = --M.insert "$trueMain" fi{fiReachable=true} $
+                      --M.union clbl
                       fim
            }
 --[mem,sto,tsto,cd,rd,ext,other]
@@ -531,6 +550,11 @@ unsafeWireFunInfo fi1 fi2 = do
       let Just (b_ws2, b_ss2) = fiPassed fi2
       zipWithM_ unsafeWire (map fst b_ws1) $ map fst b_ws2
       zipWithM_ unsafeWire (map fst b_ss1) $ map fst b_ss2
+      --Hail Mary pass: what if I wire passed AVars? It should be redundant
+      --IIUC...
+      --Chasing callable bug...
+      --zipWithM_ unsafeWireAV (map snd $ b_ws1 ++ b_ss1) $ map snd $
+      --  b_ws2 ++ b_ss2
       {-case fiBodyInfo fi1 of
         IsFun fivs fiols ->
           if M.member (Mono "ret!1" (W (UInt 32) 1)) fivs
@@ -1151,14 +1175,18 @@ aiOps_ :: (AIC m, MonadError AIError m,
   Map FunVar AbVar -> --codeG => labels
   Map Var (Value,OpE) -> Map Var (Chan (S m) AbVar) ->
   m (Map Var (Chan (S m) AbVar))
-aiOps_ dbg c2ls ops initMap =
+aiOps_ dbg c2ls ops initMap = do
+  unsafePrint' dbg $ "aiOps initMap:\n" ++
+    unlines (map show $ M.keys initMap)
   execStateT (mapM_ explore $ M.keys ops) initMap
   where
     explore v = do
       unsafePrint' dbg $ "aiOps.explore " ++ show v
       mch <- gets (M.lookup v)
       case mch of
-        Just v -> return v
+        Just w -> do
+          unsafePrint' dbg $ show v ++ " already in map"
+          return w
         Nothing ->
           case M.lookup v ops of
             Nothing -> error "Impossible: v comes from M.keys ops"
@@ -1315,6 +1343,9 @@ aiSuccs fi finalVars branch = do
            unsafePrint $ "Initial cond: " ++ show (cond,initial)
         unsafePrint $ "aiSuccs Jumpi on " ++ show cond
         runCB $ do
+          --Let's see the intermediate values:
+          subWhenChan (\abv ->
+            unsafePrint $ "Update: " ++ show (cond,abv)) condch
           inch <- newInChan M.empty
           --{else_f | falsy cond}
           doWhen falsy $ do
@@ -1564,31 +1595,6 @@ lhsAbVars ms (lenw,lens) predecessors badPredecessors =
                mapM_ (modInChan (\/ bottom{possKs=All})) sins
     )
   return $ freeze (wins,sins)
- {- runCB $ forAllMap
-     ((,) <$> replicateM lenw (newInChan bottom)
-       <*> replicateM lens (newInChan bottom)) predecessors
-     --For each f, look up (ws,ss) = passed[f] and link them to the inchans
-     --Note the length of ws may differ from that expected due to call
-     --(passes more) or ret (passes less). That's fine, then we simply don't
-     --link the excess vars.
-     --If branchType is continues (args,rets), link the caller's scope to
-     --this return continuation's scope; state vars are not linked.
-     --That'll change when I change the state tuple to a stack.
-     (\(wins,sins) f branchType ->
-        case M.lookup f $ funInfo ms of
-          Nothing -> error "!?"
-          Just fi ->
-            case fiPassed fi of
-              Nothing -> error "An exiting BB has a successor!?"
-              Just (bs_ws,bs_ss) ->
-                let (ws,ss) = (map (avVal.snd) bs_ws, map (avVal.snd) bs_ss)
-                in case branchType of
-                     Normal -> do
-                       zipWithM_ lubLink ws wins
-                       zipWithM_ lubLink ss sins
-                     Continues (args,ret) ->
-                       zipWithM_ lubLink (drop (args+1) ws) (drop ret wins)
-     )-}
   where
     lubLink :: (JoinSemilattice a, Eq a) =>
                Chan s a -> InChan s iv a -> CB s iv ()
