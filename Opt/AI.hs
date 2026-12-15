@@ -1311,15 +1311,21 @@ aiSuccs fi finalVars branch = do
         (fsch,_mayBeBad) <- possFunsCircuit jtMap destch
         let Just condch = M.lookup cond finalVars
         (truthy,falsy) <- truthyCircuit condch
+        do initial <- readChan condch
+           unsafePrint $ "Initial cond: " ++ show (cond,initial)
+        unsafePrint $ "aiSuccs Jumpi on " ++ show cond
         runCB $ do
           inch <- newInChan M.empty
           --{else_f | falsy cond}
-          doWhen falsy $ modInChan (M.insert else_f Normal) inch
+          doWhen falsy $ do
+            unsafePrint $ "falsy " ++ show cond
+            modInChan (M.insert else_f Normal) inch
           --{f | ..., truthy cond}
-          doWhen truthy $
+          doWhen truthy $ do
+            unsafePrint $ "truthy " ++ show cond
             subSetDelta (\f ->
                             modInChan (M.insert f Normal) inch)
-            fsch
+              fsch
           --There can be no badfun calls in non-calls
           bss <- newInChan M.empty
           return $ freeze (inch,bss)
@@ -1401,7 +1407,7 @@ truthyCircuit avch =
 truthiness :: AbVar -> (Bool,Bool)
 truthiness av =
   let hasLabels = not $ S.null $ S.unions [funs av, jts av, codeGs av]
-  in ((possKs av > K 0) || hasLabels,
+  in ((possKs av > K 0) || hasLabels || maybeExternal av,
       --All labels are nonzero so they don't help make falsy possible
       case possKs av of
         None -> False

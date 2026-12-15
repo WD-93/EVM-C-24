@@ -27,11 +27,11 @@ import Control.Monad.State
 import Control.Arrow ((***))
 
 --Whether to print debug messages
-debugFlag = False
+debugFlag = True
 unsafePrint str = unsafePrint' debugFlag str
 --Whether to check for malformed Core after every non-identity opt rule
 --application.
-coreLintFlag = False
+coreLintFlag = True
 coreLint :: Lint
 coreLint ms core =
   if coreLintFlag
@@ -43,6 +43,7 @@ data OptError = OptAIError AIError
               | ThrowOffendingProgram OptCore
               --Lint errors:
               | MismatchedIPArity (Map FunVar (Int, FunVar, Int)) OptCore
+              | BadSuccs FunVar Branch (Map Var AbVar) (Set FunVar)
   deriving (Eq,Ord,Read,Show)
 --I'll need to repeatedly run ai.
 opt :: OptCore -> Either OptError OptCore
@@ -57,15 +58,15 @@ opt core = do
 iteratively :: Eq a => (a -> Either err a) -> a -> Either err a
 iteratively f = go
   where go a = do
-          unsafePrint "iteration!"
+          --unsafePrint "iteration!"
           a' <- f a
-          unsafePrint "iteration done!"
+          --unsafePrint "iteration done!"
           if a == a'
             then do
-            unsafePrint "a == a'"
+            --unsafePrint "a == a'"
             return a
             else do
-            unsafePrint "a /= a'"
+            --unsafePrint "a /= a'"
             go a'
 
 --Problem: AI is expensive, so we want to perform it as rarely as possible.
@@ -73,34 +74,34 @@ iteratively f = go
 --For now I'll redo AI whenever a rule fires rather than try to be clever.
 optimize :: OptCore -> Either OptError OptCore
 optimize core = do
-  unsafePrint "Performing AI!"
+  --unsafePrint "Performing AI!"
   ms <- ai core ? OptAIError
   coreLint ms core
-  unsafePrint "Starting opt!"
-  unsafePrint $ "Defuns: " ++ show (M.keys $ coreDefuns core)
-  unsafePrint $ "Callable: " ++ show (coreCallable core)
+  --unsafePrint "Starting opt!"
+  --unsafePrint $ "Defuns: " ++ show (M.keys $ coreDefuns core)
+  --unsafePrint $ "Callable: " ++ show (coreCallable core)
   --unsafePrint $ show $ M.map (\(lhs,(ops,branch)) -> branch) $
   --  M.restrictKeys (coreDefuns core) (coreCallable core)
-  unsafePrint $ "Size: " ++ show (length $ show core)
+  --unsafePrint $ "Size: " ++ show (length $ show core)
   --if length (show core) == 4869
   --  then Left $ ThrowOffendingProgram core
   --  else return ()
   applyRules ms core [("pruneUnreachableFuns",
                        pruneUnreachableFuns)
-                      ,("revertDivergent",
-                        revertDivergent)
-                      ,("etaReduction",
-                        etaReduction)
-                      ,("pruneDeadOps",
-                        pruneDeadOps)
-                      ,("controlFlowDCE",
-                        controlFlowDCE)
-                      ,("pruneParams",
-                        pruneParams)
-                      ,("inlining",
-                        inlining)
-                      ,("constantExpansion",
-                        constantExpansion)
+                     ,("revertDivergent",
+                       revertDivergent)
+                     ,("etaReduction",
+                       etaReduction)
+                     ,("pruneDeadOps",
+                       pruneDeadOps)
+                     ,("controlFlowDCE",
+                       controlFlowDCE)
+                     ,("pruneParams",
+                       pruneParams)
+                     ,("inlining",
+                       inlining)
+                     ,("constantExpansion",
+                       constantExpansion)
                      ]
 --Invariant: ms pertains to core
 applyRules :: FrozenModState -> OptCore -> [(String,OptRule)] ->
@@ -109,24 +110,25 @@ applyRules ms core [] = do
   unsafePrint "No more rules"
   return core
 applyRules ms core ((description,rule):rules) = do
-  unsafePrint description
+  --unsafePrint description
   core' <- rule ms core
-  unsafePrint $ "done with " ++ description
+  --unsafePrint $ "done with " ++ description
   --Nasty trick: I know it fails for Test.Shrinking when len = 20947.
   --I'll print it then to have a look at what's going on!
-  {-let len = (length $ show core')
+  let len = (length $ show core)
   unsafePrint $ "length $ show core': " ++ show len
-  --Throwing the last program before inlining introduces an arity mismatch
-  --in receiveChan[uint2]69:
-  if len == 1345845
-    then Left $ ThrowOffendingProgram core'
-    else return ()-}
+  if len == 4204
+    then Left $ ThrowOffendingProgram core
+    else return ()
   if core == core'
     then do
-    unsafePrint "It didn't change!"
+    --unsafePrint "It didn't change!"
     applyRules ms core rules
     --Return to iteratively, which recomputes ms via optimize
-    else return core'
+    else do
+    unsafePrint $ "Size: " ++ show (length $ show core)
+    unsafePrint $ "Applied " ++ description
+    return core'
 
 type OptRule = FrozenModState -> OptCore -> Either OptError OptCore
 --For debugging: apply a list of rules so I can step through the opt process
@@ -153,15 +155,16 @@ pruneUnreachableFuns ms core =
       unreachableJTs = unreachable coreJTs
       --Short-circuiting: if there's nothing to prune don't traverse
   in do
-    unsafePrint $ "unreachableFuns = " ++ show unreachableFuns
     --unsafePrint $ "unreachableJTs = " ++ show unreachableJTs
     if S.null unreachableFuns && S.null unreachableJTs
       then return core
-      else return $ substUnreachable unreachableFuns core{
-      coreDefuns = filterKeys (not . flip S.member unreachableFuns) $
-                   coreDefuns core,
-      coreJTs = filterKeys (not . flip S.member unreachableJTs) $
-                coreJTs core
+      else do
+      unsafePrint $ "unreachableFuns = " ++ show unreachableFuns
+      return $ substUnreachable unreachableFuns core{
+        coreDefuns = filterKeys (not . flip S.member unreachableFuns) $
+                     coreDefuns core,
+        coreJTs = filterKeys (not . flip S.member unreachableJTs) $
+                  coreJTs core
       } --filterKeys on S.member adds a log n factor... TODO exploit shared
            --structure.
   where unreachable field =
@@ -208,7 +211,7 @@ deriving instance Data OptCore
 --Using Opt.Analysis.Exitness.analyzeExitness, identify infinite loops and
 --replace them with revert(0,0).
 revertDivergent :: OptRule
-revertDivergent ms core =
+revertDivergent ms core = do
   let f2e = analyzeExitness ms core
       divergent = M.keysSet $ M.filter (==Bottom) f2e
       --Substitute all fs in divergent for revert(0,0)
@@ -217,13 +220,17 @@ revertDivergent ms core =
       --be reachable.
       --Since this only modifies bodies, there's no risk of invalidating
       --mentioned function names.
-  in return core{coreDefuns =
-                    M.mapWithKey (\f (lhs,rhs) ->
-                                    (lhs, if S.member f divergent
-                                          then revert_0_0 lhs
-                                          else rhs)) $
-                    coreDefuns core
-                }
+  if not $ S.null divergent
+    then do unsafePrint $ "Divergent: " ++ show divergent
+            error "Cut!"
+    else return ()
+  return core{coreDefuns =
+                 M.mapWithKey (\f (lhs,rhs) ->
+                                  (lhs, if S.member f divergent
+                                        then revert_0_0 lhs
+                                        else rhs)) $
+                 coreDefuns core
+             }
   where
     --let z = push 0; m = emptyMem in revert ([z,z],[$mem])
     --Problem: if mem is dead in the divergent BB, it may not be available.
@@ -1052,6 +1059,42 @@ type Lint = FrozenModState -> OptCore -> Either OptError ()
 lint :: Lint
 lint ms core = do
   lintMismatchedIPArity ms core
+  lintSuccsPreds ms core
+
+--Doesn't perform a complete validity check, just enough to catch the
+--callable while loop bug.
+--for f lhs = let ops in branch <- defuns:
+-- case branch of
+--  Jumpi elf (dest:cond:_,_) ->
+--   require succs == {dest | cond truthy} U {elf | cond falsy}
+--  _ -> return ()
+lintSuccsPreds :: Lint
+lintSuccsPreds ms core = do
+  let defs = M.intersectionWith (,) (coreDefuns core) $ funInfo ms
+      jtMap = coreJTs core
+  forM_ (M.toList defs) $
+    \(f,((lhs,(ops,branch)),fi)) ->
+      case branch of
+        Jumpi elf (dest:cond:_,_,_) | unId $ fiReachable fi ->
+          let vs = fiVars $ fiBodyInfo fi
+              Just destabv = (unId . avVal) <$> M.lookup dest vs
+              Just condabv = (unId . avVal) <$> M.lookup cond vs
+              (truthy,falsy) = truthiness condabv
+              --Should be a single function...
+              (thenSet,_badfun) = possFuns jtMap destabv
+              expected = (if truthy
+                          then thenSet
+                          else S.empty) `S.union`
+                         (if falsy
+                          then S.singleton elf
+                          else S.empty)
+              succsSet = M.keysSet $ unId $ succs fi
+          in if succsSet /= expected
+             then Left $ BadSuccs f branch
+                  (flip M.restrictKeys (S.fromList [dest,cond]) $
+                   M.map (unId . avVal) vs) succsSet
+             else return ()
+        _ -> return ()
 
 --Note: doesn't check state var arity
 lintMismatchedIPArity :: Lint

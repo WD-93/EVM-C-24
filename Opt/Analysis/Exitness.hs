@@ -113,7 +113,13 @@ handleFun f fi = do
             Revert _ -> unsafePrint (f++" reverts") >> set f True
             Return _ -> unsafePrint (f++" RETURNs") >> set f True
             _ -> do
-              unsafePrint (f++" is normal")
+              unsafePrint $ f++" is normal"
+                ++ "\nsuccessors: " ++ show (M.keys $ unId $ succs fi)
+              {-if M.null $ unId $ succs fi
+                then do
+                unsafePrint $ "No succs; branch: " ++ show branch
+                unsafePrint $ "FI: " ++ show fi
+                else return ()-}
               handleNormal f $ unId $ succs fi
 --The default rule: f >= its successors
 --Since f is not a call, it won't have any continues successors or
